@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radio in ritardo</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#14161b);--card:light-dark(#ffffff,#1e2129);--ink:light-dark(#16181d,#eef0f4);--mute:light-dark(#5d6270,#9aa1b0);--line:light-dark(#dcd8cf,#2e323d);--acc:#5b2a86;--acc2:light-dark(#5b2a86,#b48ae0);--ok:#1d8a4e;--warn:#c47a00;--bad:#c0392b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--acc);color:#fff;padding:20px 16px}
+header div,main{max-width:760px;margin:0 auto}
+h1{margin:0;font-size:30px;line-height:1.1}
+header p{margin:6px 0 0;opacity:.85}
+main{padding:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+h2{margin:0 0 10px;font-size:18px}
+label{display:block;font-weight:600;margin-bottom:6px}
+input[type=text],input[type=number],select{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+button{font:inherit;font-size:16px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--acc2)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+button.main{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700;min-width:140px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.big{display:flex;align-items:baseline;justify-content:center;gap:8px;margin:6px 0 12px}
+.big input{width:170px;text-align:center;font-size:44px;font-weight:800;padding:6px}
+.big span{font-size:22px;color:var(--mute)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.status{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--mute);flex:none}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
+.meter{height:10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-top:10px}
+.meter i{display:block;height:100%;width:0;background:var(--acc2);transition:width .25s}
+.small{font-size:14px;color:var(--mute)}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.presets button{font-size:15px}
+.presets .on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.presets .del{padding:8px 10px;color:var(--bad)}
+ol,ul{padding-left:20px;margin:6px 0}
+kbd{border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:13px}
+@media(prefers-reduced-motion:reduce){.meter i{transition:none}}
+</style>
+</head>
+<body>
+<header><div>
+  <h1>Radio in ritardo</h1>
+  <p>Ritarda la diretta radio per allinearla all'immagine della TV.</p>
+</div></header>
+
+<main>
+<section>
+  <h2>Stream</h2>
+  <div class="presets" id="slist" style="margin:0 0 12px"></div>
+  <label for="url">Indirizzo dello stream audio</label>
+  <div class="row">
+    <input type="text" id="url" placeholder="https://...  (mp3, aac o m3u8)" autocomplete="off" spellcheck="false" style="flex:1;min-width:200px">
+    <button id="paste">Incolla</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <input type="text" id="sname" placeholder="Nome (es. Lady Radio, Radiocronaca)" style="flex:1;min-width:160px">
+    <button id="ssave">Salva stream</button>
+    <button id="share">Copia link</button>
+  </div>
+  <p class="small" id="smsg" style="margin:6px 0 0">Tocca uno stream salvato per caricarlo con il suo ultimo ritardo.</p>
+  <div class="row" style="margin-top:12px">
+    <button class="main" id="play">▶ Avvia</button>
+    <label for="vol" style="margin:0 0 0 8px">Volume</label>
+    <input type="range" id="vol" min="0" max="1" step="0.01" value="0.9" style="flex:1;min-width:120px">
+  </div>
+  <label for="msel" style="margin-top:12px">Modalità</label>
+  <select id="msel">
+    <option value="auto">Precisa se possibile (computer)</option>
+    <option value="buf">Schermo spento (smartphone)</option>
+  </select>
+  <p class="small" style="margin:6px 0 0">Sullo smartphone scegli "Schermo spento": l'audio continua anche con il telefono bloccato.</p>
+</section>
+
+<section>
+  <h2>Ritardo</h2>
+  <div class="big">
+    <input type="number" id="delay" min="0" max="179" step="0.1" value="5" aria-label="Secondi di ritardo">
+    <span>secondi</span>
+  </div>
+  <input type="range" id="slider" min="0" max="179" step="0.1" value="5" aria-label="Ritardo">
+  <div class="steps">
+    <button data-s="-5">−5</button><button data-s="-1">−1</button><button data-s="-0.5">−0,5</button><button data-s="-0.1">−0,1</button>
+    <button data-s="0.1">+0,1</button><button data-s="0.5">+0,5</button><button data-s="1">+1</button><button data-s="5">+5</button>
+  </div>
+  <p class="small">Tastiera: <kbd>←</kbd> <kbd>→</kbd> ±0,1 s, <kbd>↓</kbd> <kbd>↑</kbd> ±1 s, <kbd>Spazio</kbd> avvia/ferma.</p>
+  <div class="row" style="margin-top:8px">
+    <input type="text" id="pname" placeholder="Nome preset (es. DAZN, Rai HD)" style="flex:1;min-width:160px">
+    <button id="psave">Salva preset</button>
+  </div>
+  <div class="presets" id="plist"></div>
+</section>
+
+<section>
+  <h2>Stato</h2>
+  <div class="status"><span class="dot" id="dot"></span><strong id="st">Fermo</strong></div>
+  <p class="small" id="det" style="margin:6px 0 0">Inserisci l'indirizzo dello stream e premi Avvia.</p>
+  <div class="meter"><i id="bar"></i></div>
+</section>
+
+<section>
+  <h2>Come trovare l'indirizzo dello stream</h2>
+  <p>Non va bene l'indirizzo della pagina del sito (per esempio <code>…/diretta-radio/</code>): serve quello del flusso audio, che di solito finisce con <code>/stream</code>, <code>.mp3</code>, <code>.aac</code> o <code>.m3u8</code>.</p>
+  <p><strong>Dal telefono:</strong> apri <a href="https://www.radio-browser.info/search?name=lady%20radio">radio-browser.info</a>, cerca la radio, apri la scheda della stazione e copia il campo <em>Stream URL</em>.</p>
+  <p><strong>Dal computer:</strong></p>
+  <ol>
+    <li>Apri la pagina della diretta radio in Chrome o Firefox sul computer.</li>
+    <li>Premi <kbd>F12</kbd>, scheda <strong>Rete</strong> (Network), filtro <strong>Media</strong>.</li>
+    <li>Avvia il player della radio: compare una richiesta che resta aperta e cresce. Tasto destro, <em>Copia URL</em>.</li>
+    <li>Incollalo qui sopra. Se è un file <code>.pls</code> o <code>.m3u</code>, aprilo e usa l'indirizzo che contiene.</li>
+  </ol>
+  <h2 style="margin-top:14px">Come sincronizzare</h2>
+  <ul>
+    <li>Togli l'audio alla TV, avvia la radio, regola con ±1 s finché un evento (fischio, gol) coincide, poi rifinisci con ±0,1 s.</li>
+    <li>Digitale terrestre: di solito pochi secondi. Streaming (DAZN, Sky Go, app): anche 30 a 60 secondi.</li>
+    <li>Salva il valore come preset: la volta dopo serve solo un piccolo ritocco.</li>
+  </ul>
+</section>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const MAX = 179; // limite del DelayNode Web Audio (< 180 s)
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem('rr_'+k); return v===null ? d : JSON.parse(v) }catch(e){ return d } },
+  set(k, v){ try{ localStorage.setItem('rr_'+k, JSON.stringify(v)) }catch(e){} }
+};
+
+let target = store.get('delay', 5);
+let running = false, mode = null, audio = null, hls = null;
+let ctx = null, delayNode = null, gainNode = null, waStart = 0;
+let loop = null, holding = false;
+
+// Pagina in https (sito): usa il ponte PHP nella stessa cartella. Aperta dal computer: stream diretto.
+const DIRECT = 'https://stream4.xdevel.com/audio0s978435-2634/stream/icecast.audio';
+// Link condiviso: ?stream=...&ritardo=...
+const qs = new URLSearchParams(location.search);
+if(qs.get('stream')){ store.set('url', qs.get('stream')); if(qs.get('ritardo')) store.set('delay', Number(qs.get('ritardo'))) }
+target = store.get('delay', 5);
+$('url').value = store.get('url', '') || DIRECT;
+
+/* ---------- rubrica degli stream ---------- */
+let streams = store.get('streams', null) || [{n: 'Lady Radio', u: DIRECT, d: target}];
+function saveStreams(){ store.set('streams', streams) }
+function renderStreams(){
+  const box = $('slist'); box.textContent = '';
+  const cur = $('url').value.trim();
+  streams.forEach((st, i) => {
+    const b = document.createElement('button');
+    b.textContent = st.n + ' · ' + fmt(st.d) + ' s';
+    if(st.u === cur) b.className = 'on';
+    b.addEventListener('click', () => {
+      const was = running; if(was) stop();
+      $('url').value = st.u; store.set('url', st.u); setTarget(st.d); renderStreams();
+      if(was) start();
+    });
+    const x = document.createElement('button');
+    x.className = 'del'; x.textContent = '✕'; x.setAttribute('aria-label', 'Elimina ' + st.n);
+    x.addEventListener('click', () => { streams.splice(i,1); saveStreams(); renderStreams() });
+    box.append(b, x);
+  });
+}
+function smsg(t){ $('smsg').textContent = t }
+$('ssave').addEventListener('click', () => {
+  const u = $('url').value.trim();
+  if(!/^https?:\/\//i.test(u)){ smsg('Prima inserisci un indirizzo valido.'); return }
+  const n = $('sname').value.trim() || ('Stream ' + (streams.length + 1));
+  const ex = streams.find(st => st.u === u || st.n === n);
+  if(ex){ ex.n = n; ex.u = u; ex.d = target } else streams.push({n, u, d: target});
+  saveStreams(); $('sname').value = ''; renderStreams(); smsg('Salvato: ' + n + '.');
+});
+$('url').addEventListener('input', renderStreams);
+$('paste').addEventListener('click', async () => {
+  try{ const t = (await navigator.clipboard.readText()).trim(); if(t){ $('url').value = t; renderStreams(); smsg('Indirizzo incollato. Premi Avvia, oppure dagli un nome e salvalo.') } }
+  catch(e){ $('url').focus(); $('url').select(); smsg('Il browser non permette di leggere gli appunti: tieni premuto nel campo e scegli Incolla.') }
+});
+$('share').addEventListener('click', async () => {
+  const base = location.protocol.startsWith('http') ? location.origin + location.pathname : 'https://…/ritardo-radio.html';
+  const link = base + '?stream=' + encodeURIComponent($('url').value.trim()) + '&ritardo=' + target;
+  try{ await navigator.clipboard.writeText(link); smsg('Link copiato: aprendolo, l\'app parte con questo stream e questo ritardo.') }
+  catch(e){ smsg(link) }
+});
+$('vol').value = store.get('vol', 0.9);
+const isPhone = matchMedia('(pointer:coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent);
+$('msel').value = store.get('mode', isPhone ? 'buf' : 'auto');
+$('msel').addEventListener('change', e => { store.set('mode', e.target.value); if(running){ stop(); start() } });
+let bufEl = null, retry = null;
+
+/* ---------- controlli dalla schermata di blocco ---------- */
+function mediaSession(){
+  if(!('mediaSession' in navigator)) return;
+  try{
+    navigator.mediaSession.metadata = new MediaMetadata({ title: 'Radio in ritardo', artist: 'Ritardo ' + fmt(target) + ' s', album: running ? 'In onda' : 'Fermo' });
+    navigator.mediaSession.playbackState = running ? 'playing' : 'paused';
+  }catch(e){}
+}
+if('mediaSession' in navigator){
+  try{
+    navigator.mediaSession.setActionHandler('play', () => { if(!running) start() });
+    navigator.mediaSession.setActionHandler('pause', () => { if(running) stop() });
+    navigator.mediaSession.setActionHandler('stop', () => { if(running) stop() });
+  }catch(e){}
+}
+
+function setStatus(cls, title, detail){
+  $('dot').className = 'dot ' + (cls||'');
+  $('st').textContent = title;
+  if(detail !== undefined) $('det').textContent = detail;
+}
+function fmt(n){ return n.toFixed(1).replace('.', ',') }
+
+/* ---------- ritardo ---------- */
+function setTarget(v){
+  v = Math.round(Math.min(MAX, Math.max(0, Number(v)||0))*10)/10;
+  target = v;
+  $('delay').value = v; $('slider').value = v;
+  store.set('delay', v);
+  const cur = $('url').value.trim(), st = streams.find(x => x.u === cur);
+  if(st && st.d !== v){ st.d = v; saveStreams(); renderStreams() }
+  mediaSession();
+  if(mode === 'wa' && delayNode){
+    // dissolvenza breve per evitare il "click" al salto
+    const t = ctx.currentTime;
+    gainNode.gain.cancelScheduledValues(t);
+    gainNode.gain.setValueAtTime(gainNode.gain.value, t);
+    gainNode.gain.linearRampToValueAtTime(0, t+0.04);
+    delayNode.delayTime.setValueAtTime(v, t+0.05);
+    gainNode.gain.linearRampToValueAtTime(Number($('vol').value), t+0.1);
+  }
+}
+$('delay').addEventListener('change', e => setTarget(e.target.value));
+$('slider').addEventListener('input', e => setTarget(e.target.value));
+document.querySelectorAll('.steps button').forEach(b =>
+  b.addEventListener('click', () => setTarget(target + Number(b.dataset.s))));
+
+$('vol').addEventListener('input', e => {
+  const v = Number(e.target.value); store.set('vol', v);
+  if(mode === 'wa' && gainNode) gainNode.gain.setTargetAtTime(v, ctx.currentTime, 0.02);
+  else if(audio) audio.volume = v;
+});
+
+/* ---------- preset ---------- */
+function renderPresets(){
+  const list = store.get('presets', []);
+  const box = $('plist'); box.textContent = '';
+  list.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.textContent = p.n + ' · ' + fmt(p.d) + ' s';
+    b.addEventListener('click', () => setTarget(p.d));
+    const x = document.createElement('button');
+    x.className = 'del'; x.textContent = '✕'; x.setAttribute('aria-label', 'Elimina ' + p.n);
+    x.addEventListener('click', () => { list.splice(i,1); store.set('presets', list); renderPresets(); });
+    box.append(b, x);
+  });
+}
+$('psave').addEventListener('click', () => {
+  const n = $('pname').value.trim() || ('Preset ' + (store.get('presets', []).length+1));
+  const list = store.get('presets', []).filter(p => p.n !== n);
+  list.push({n, d: target}); store.set('presets', list);
+  $('pname').value = ''; renderPresets();
+});
+renderPresets();
+
+/* ---------- riproduzione ---------- */
+function makeAudio(url, cors, reuse){
+  const a = reuse || new Audio();
+  if(cors) a.crossOrigin = 'anonymous';
+  a.preload = 'auto';
+  const isHls = /\.m3u8(\?|$)/i.test(url);
+  if(isHls && !a.canPlayType('application/vnd.apple.mpegurl')){
+    if(!window.Hls){ throw new Error('hls') }
+    hls = new Hls({ liveMaxLatencyDurationCount: Infinity, liveBackBufferLength: 200 });
+    hls.loadSource(url); hls.attachMedia(a);
+  } else a.src = url;
+  return a;
+}
+function loadHlsLib(){
+  return new Promise((ok, ko) => {
+    if(window.Hls) return ok();
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js';
+    s.onload = ok; s.onerror = () => ko(new Error('hls'));
+    document.head.appendChild(s);
+  });
+}
+
+async function start(){
+  const raw = $('url').value.trim();
+  let url;
+  try{ url = new URL(raw, location.href).href }catch(e){ url = '' }
+  if(!raw || !/^https?:\/\//i.test(url)){ setStatus('bad', 'Indirizzo mancante', 'Inserisci l\'indirizzo dello stream (http://… o https://…) o il nome dello script ponte.'); return }
+  if(location.protocol === 'https:' && /^http:/i.test(url)){
+    setStatus('bad', 'Stream non sicuro', 'Questa pagina è in https e il browser blocca uno stream http. Cerca la versione https dello stream, oppure apri il file salvato sul dispositivo.'); return
+  }
+  store.set('url', raw); renderStreams();
+  running = true; $('play').textContent = '■ Ferma';
+  setStatus('warn', 'Connessione…', url);
+  if(/\.m3u8(\?|$)/i.test(url)){ try{ await loadHlsLib() }catch(e){} }
+
+  loop = setInterval(tick, 250);
+  mediaSession();
+  if($('msel').value === 'buf'){ fallback(url); return }
+  // 1° tentativo: Web Audio (preciso). Funziona se il server consente CORS.
+  try{
+    if(!ctx){ ctx = new (window.AudioContext || window.webkitAudioContext)();
+      ctx.addEventListener('statechange', () => { if(running && mode === 'wa' && ctx.state !== 'running') ctx.resume().catch(()=>{}) }) }
+    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+    await ctx.resume();
+    audio = makeAudio(url, true);
+    const src = ctx.createMediaElementSource(audio);
+    delayNode = ctx.createDelay(MAX + 0.5);
+    delayNode.delayTime.value = target;
+    gainNode = ctx.createGain(); gainNode.gain.value = Number($('vol').value);
+    src.connect(delayNode).connect(gainNode).connect(ctx.destination);
+    mode = 'wa';
+    let failed = false;
+    const onFail = () => { if(failed || !running || mode !== 'wa') return; failed = true; fallback(url) };
+    audio.addEventListener('error', onFail);
+    if(hls) hls.on(Hls.Events.ERROR, (e, d) => { if(d.fatal) onFail() });
+    audio.addEventListener('playing', () => { if(mode==='wa'){ waStart = ctx.currentTime } }, {once:true});
+    await audio.play().catch(onFail);
+  }catch(e){ fallback(url) }
+}
+
+// 2° modo (server senza CORS): il ritardo si crea mettendo in pausa per il tempo
+// giusto; i dati in arrivo si accumulano e la riproduzione riprende "indietro".
+// Per ridurlo: accelera leggermente (fino a 3 s) oppure si ricollega alla diretta.
+let everPlayed = false, bufErr = false, est = 0, holdStart = 0, holdFor = 0, started = false, lastT = 0, bufUrl = '';
+function fallback(url){
+  if(!running) return;
+  teardownAudio();
+  mode = 'buf'; holding = false; bufErr = false; est = 0; started = false; bufUrl = url;
+  clearTimeout(retry);
+  bufEl = bufEl || new Audio();
+  try{ audio = makeAudio(url, false, bufEl) }catch(e){ setStatus('bad', 'Formato non supportato', 'Questo browser non riproduce lo stream HLS.'); return }
+  audio.volume = Number($('vol').value);
+  audio.onplaying = () => { started = true; everPlayed = true };
+  audio.onended = () => { if(running) fallback(bufUrl) }; // connessione chiusa: riparte
+  audio.onerror = () => {
+    if(!running) return;
+    bufErr = true;
+    if(everPlayed){ // era già in onda: rete persa (es. cambio Wi-Fi/4G), riprova da solo
+      setStatus('warn', 'Connessione persa, riprovo…', 'Il ritardo verrà ricreato appena torna il segnale.');
+      retry = setTimeout(() => { if(running) fallback(bufUrl) }, 3000); return;
+    }
+    const page = /\/$|\.(html?|php|aspx?)(\?|$)/i.test(url) || /\/diretta|\/live\/?$|ascolta/i.test(url);
+    if(page) setStatus('bad', 'Questo è l\'indirizzo di una pagina web', 'Serve l\'indirizzo del flusso audio, non della pagina del sito. Vedi "Come trovare l\'indirizzo dello stream" qui sotto.');
+    else setStatus('bad', 'Stream non riproducibile', 'L\'indirizzo non risponde o non è un flusso audio. Controllalo e premi di nuovo Avvia.');
+  };
+  audio.play().catch(e => { if(e && e.name === 'NotAllowedError'){ bufErr = true; setStatus('bad', 'Riproduzione bloccata', 'Premi di nuovo Avvia.') } });
+  lastT = performance.now();
+}
+
+function tick(){
+  if(!running || !audio) return;
+  const pct = v => $('bar').style.width = Math.min(100, v/Math.max(target,0.1)*100) + '%';
+
+  if(mode === 'wa'){
+    if(!waStart){ setStatus('warn', 'Connessione…'); return }
+    const el = ctx.currentTime - waStart;
+    pct(el);
+    if(el < target) setStatus('warn', 'Riempio il ritardo… ' + fmt(target-el) + ' s', 'Modalità precisa (Web Audio). L\'audio partirà allo scadere del ritardo.');
+    else setStatus('ok', 'In onda con ' + fmt(target) + ' s di ritardo', 'Modalità precisa (Web Audio): ogni modifica è immediata.');
+    return;
+  }
+
+  const now = performance.now(), dt = (now - lastT)/1000; lastT = now;
+  const info = ($('msel').value === 'buf' ? 'Modalità schermo spento' : 'Modalità compatibile (il server non consente la modalità precisa)') + ': le regolazioni richiedono qualche secondo.';
+  if(bufErr) return;
+  if(!started){ setStatus('warn', 'Connessione…', info); return }
+  if(holding){
+    const done = (now - holdStart)/1000;
+    pct(est + done);
+    if(done >= holdFor){ holding = false; est += done; audio.play().catch(()=>{}) }
+    else { setStatus('warn', 'Accumulo ritardo… ' + fmt(holdFor - done) + ' s', info); return }
+  }
+  if(audio.playbackRate > 1) est = Math.max(0, est - (audio.playbackRate - 1)*dt);
+  const diff = target - est;
+  pct(est);
+  if(diff > 0.05 && audio.playbackRate === 1){
+    holding = true; holdStart = now; holdFor = diff; audio.pause(); setTimeout(tick, diff*1000 + 5); return;
+  }
+  if(diff < -3 && audio.playbackRate === 1){ fallback(bufUrl); return } // troppo: torna in diretta
+  if(diff < -0.05){ audio.playbackRate = 1.1 }
+  else if(audio.playbackRate !== 1){ audio.playbackRate = 1 }
+  const ok = Math.abs(diff) <= 0.05;
+  setStatus(ok ? 'ok' : 'warn', ok ? 'In onda con ' + fmt(target) + ' s di ritardo' : 'Recupero ' + fmt(-diff) + ' s (velocità 1,1×)…', info);
+}
+
+function teardownAudio(){
+  if(hls){ try{ hls.destroy() }catch(e){} hls = null }
+  if(audio){ audio.onplaying = audio.onended = audio.onerror = null; audio.playbackRate = 1; audio.pause(); audio.removeAttribute('src'); audio.load(); audio = null }
+  delayNode = null; gainNode = null; waStart = 0;
+}
+function stop(){
+  running = false; mode = null; holding = false; everPlayed = false;
+  clearInterval(loop); clearTimeout(retry); teardownAudio(); mediaSession();
+  $('play').textContent = '▶ Avvia'; $('bar').style.width = '0';
+  setStatus('', 'Fermo', 'Premi Avvia per ripartire.');
+}
+
+$('play').addEventListener('click', () => running ? stop() : start());
+document.addEventListener('keydown', e => {
+  if(e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
+  const m = {ArrowLeft:-0.1, ArrowRight:0.1, ArrowDown:-1, ArrowUp:1}[e.key];
+  if(m){ e.preventDefault(); setTarget(target + m) }
+  else if(e.key === ' '){ e.preventDefault(); $('play').click() }
+});
+setTarget(target);
+renderStreams();
+}
+</script>
+</body>
+</html>
