@@ -2,7 +2,7 @@
 // Salva in cache solo i file dell'app, cosi' si apre anche senza rete.
 // Gli stream audio delle radio NON vengono toccati: passano sempre direttamente dalla rete.
 
-const CACHE = 'radio-ritardo-v2';
+const CACHE = 'radio-ritardo-v3';
 const FILES = [
   './',
   './index.html',
