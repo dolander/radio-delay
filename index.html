@@ -7,7 +7,7 @@
 <link rel="icon" type="image/png" href="logo.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#12324f">
+<meta name="theme-color" content="#5b2a86">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="apple-mobile-web-app-title" content="Radio ritardo">
 <style>
@@ -17,7 +17,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-app
 header{background:var(--acc);color:#fff;padding:20px 16px}
 header>div,main{max-width:760px;margin:0 auto}
 .brand{display:flex;align-items:center;gap:16px}
-.brand img{height:84px;width:auto;flex:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.25))}
+.brand img{height:84px;width:auto;flex:none;border-radius:22%;filter:drop-shadow(0 2px 4px rgba(0,0,0,.25))}
 @media(max-width:420px){.brand img{height:58px}}
 h1{margin:0;font-size:30px;line-height:1.1}
 header p{margin:6px 0 0;opacity:.85}
@@ -42,6 +42,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 .meter{height:10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-top:10px}
 .meter i{display:block;height:100%;width:0;background:var(--acc2);transition:width .25s}
 .small{font-size:14px;color:var(--mute)}
+.swarn{margin:8px 0 0;padding:10px 12px;border-radius:10px;border:1px solid var(--warn);background:light-dark(#fff4dc,#3a2c10);color:var(--ink);font-size:15px}
 .presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .presets button{font-size:15px}
 .presets .on{background:var(--acc);color:#fff;border-color:var(--acc)}
@@ -71,6 +72,8 @@ footer p{margin:2px 0}
     <input type="text" id="url" placeholder="https://...  (mp3, aac o m3u8)" autocomplete="off" spellcheck="false" style="flex:1;min-width:200px">
     <button id="paste">Incolla</button>
   </div>
+  <p class="small" style="margin:6px 0 0">Gli indirizzi degli stream possono cambiare o scadere: se una radio non parte più, cercala di nuovo o aggiorna il link.</p>
+  <p class="swarn" id="swarn" role="alert" hidden>⚠️ Gli indirizzi degli stream possono cambiare o scadere: se una radio non parte più, cercala di nuovo o aggiorna il link.</p>
   <div class="row" style="margin-top:8px">
     <input type="text" id="sname" placeholder="Nome (es. Lady Radio, Radiocronaca)" style="flex:1;min-width:160px">
     <button id="ssave">Salva stream</button>
@@ -316,7 +319,7 @@ async function start(){
   if(location.protocol === 'https:' && /^http:/i.test(url)){
     setStatus('bad', 'Stream non sicuro', 'Questa pagina è in https e il browser blocca uno stream http. Cerca la versione https dello stream, oppure apri il file salvato sul dispositivo.'); return
   }
-  store.set('url', raw); renderStreams();
+  store.set('url', raw); renderStreams(); $('swarn').hidden = true; fails = 0;
   running = true; $('play').textContent = '■ Ferma';
   setStatus('warn', 'Connessione…', url);
   if(/\.m3u8(\?|$)/i.test(url)){ try{ await loadHlsLib() }catch(e){} }
@@ -349,7 +352,7 @@ async function start(){
 // 2° modo (server senza CORS): il ritardo si crea mettendo in pausa per il tempo
 // giusto; i dati in arrivo si accumulano e la riproduzione riprende "indietro".
 // Per ridurlo: accelera leggermente (fino a 3 s) oppure si ricollega alla diretta.
-let everPlayed = false, bufErr = false, est = 0, holdStart = 0, holdFor = 0, started = false, lastT = 0, bufUrl = '';
+let fails = 0, everPlayed = false, bufErr = false, est = 0, holdStart = 0, holdFor = 0, started = false, lastT = 0, bufUrl = '';
 function fallback(url){
   if(!running) return;
   teardownAudio();
@@ -358,18 +361,19 @@ function fallback(url){
   bufEl = bufEl || new Audio();
   try{ audio = makeAudio(url, false, bufEl) }catch(e){ setStatus('bad', 'Formato non supportato', 'Questo browser non riproduce lo stream HLS.'); return }
   audio.volume = Number($('vol').value);
-  audio.onplaying = () => { started = true; everPlayed = true };
+  audio.onplaying = () => { started = true; everPlayed = true; fails = 0; $('swarn').hidden = true };
   audio.onended = () => { if(running) fallback(bufUrl) }; // connessione chiusa: riparte
   audio.onerror = () => {
     if(!running) return;
     bufErr = true;
     if(everPlayed){ // era già in onda: rete persa (es. cambio Wi-Fi/4G), riprova da solo
       setStatus('warn', 'Connessione persa, riprovo…', 'Il ritardo verrà ricreato appena torna il segnale.');
+      if(++fails >= 3) $('swarn').hidden = false;
       retry = setTimeout(() => { if(running) fallback(bufUrl) }, 3000); return;
     }
     const page = /\/$|\.(html?|php|aspx?)(\?|$)/i.test(url) || /\/diretta|\/live\/?$|ascolta/i.test(url);
     if(page) setStatus('bad', 'Questo è l\'indirizzo di una pagina web', 'Serve l\'indirizzo del flusso audio, non della pagina del sito. Vedi "Come trovare l\'indirizzo dello stream" qui sotto.');
-    else setStatus('bad', 'Stream non riproducibile', 'L\'indirizzo non risponde o non è un flusso audio. Controllalo e premi di nuovo Avvia.');
+    else { setStatus('bad', 'Stream non riproducibile', 'L\'indirizzo non risponde o non è un flusso audio. Controllalo e premi di nuovo Avvia.'); $('swarn').hidden = false }
   };
   audio.play().catch(e => { if(e && e.name === 'NotAllowedError'){ bufErr = true; setStatus('bad', 'Riproduzione bloccata', 'Premi di nuovo Avvia.') } });
   lastT = performance.now();
