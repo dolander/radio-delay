@@ -6,6 +6,9 @@
 <title>Radio in ritardo</title>
 <link rel="icon" type="image/png" href="logo.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#12324f">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="apple-mobile-web-app-title" content="Radio ritardo">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#14161b);--card:light-dark(#ffffff,#1e2129);--ink:light-dark(#16181d,#eef0f4);--mute:light-dark(#5d6270,#9aa1b0);--line:light-dark(#dcd8cf,#2e323d);--acc:#5b2a86;--acc2:light-dark(#5b2a86,#b48ae0);--ok:#1d8a4e;--warn:#c47a00;--bad:#c0392b}
@@ -52,7 +55,7 @@ footer p{margin:2px 0}
 </head>
 <body>
 <header><div class="brand">
-  <img src="logo.png" alt="Logo ACF Fiorentina" onerror="this.remove()">
+  <img src="logo.png" alt="Logo Radio in ritardo" onerror="this.remove()">
   <div>
   <h1>Radio in ritardo</h1>
   <p>Ritarda la diretta radio per allinearla all'immagine della TV.</p>
@@ -430,6 +433,13 @@ document.addEventListener('keydown', e => {
 setTarget(target);
 renderStreams();
 }
+</script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js');
+    });
+  }
 </script>
 </body>
 </html>
