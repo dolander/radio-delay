@@ -68,6 +68,7 @@ footer p{margin:2px 0}
 <main>
 <section>
   <h2>Stream</h2>
+  <p class="small" style="margin:0 0 8px"><strong>Le tue stazioni</strong>, dalla più ascoltata</p>
   <div class="presets" id="slist" style="margin:0 0 12px"></div>
   <label for="url">Indirizzo dello stream audio</label>
   <div class="row">
@@ -80,8 +81,9 @@ footer p{margin:2px 0}
     <input type="text" id="sname" placeholder="Nome (es. Lady Radio, Radiocronaca)" style="flex:1;min-width:160px">
     <button id="ssave">Salva stream</button>
     <button id="share">Copia link</button>
+    <button id="backup">Copia backup</button>
   </div>
-  <p class="small" id="smsg" style="margin:6px 0 0">Tocca uno stream salvato per caricarlo con il suo ultimo ritardo.</p>
+  <p class="small" id="smsg" style="margin:6px 0 0">Tocca una stazione per caricarla con il suo ultimo ritardo. Quelle che ascolti per almeno 30 secondi vengono memorizzate da sole.</p>
   <div class="row" style="margin-top:12px">
     <button class="main" id="play">▶ Avvia</button>
     <label for="vol" style="margin:0 0 0 8px">Volume</label>
@@ -142,7 +144,7 @@ footer p{margin:2px 0}
 </main>
 
 <footer>
-  <p>Versione <span id="ver">1.3</span> · <span id="vdate">18 dicembre 2026</span></p>
+  <p>Versione <span id="ver">1.4</span> · <span id="vdate">30 dicembre 2026</span></p>
   <p>Realizzata da Enrico Dolabelli</p>
 </footer>
 
@@ -174,7 +176,8 @@ function saveStreams(){ store.set('streams', streams) }
 function renderStreams(){
   const box = $('slist'); box.textContent = '';
   const cur = $('url').value.trim();
-  streams.forEach((st, i) => {
+  // dalla piu' ascoltata; a parita' di ascolti resta l'ordine di salvataggio
+  [...streams].sort((a, b) => (b.c||0) - (a.c||0)).forEach(st => {
     const b = document.createElement('button');
     b.textContent = st.n + ' · ' + fmt(st.d) + ' s';
     if(st.u === cur) b.className = 'on';
@@ -185,22 +188,81 @@ function renderStreams(){
     });
     const x = document.createElement('button');
     x.className = 'del'; x.textContent = '✕'; x.setAttribute('aria-label', 'Elimina ' + st.n);
-    x.addEventListener('click', () => { streams.splice(i,1); saveStreams(); renderStreams() });
+    x.addEventListener('click', () => {
+      streams = streams.filter(o => o !== st);
+      if(running && st.u === playUrl) counted = true; // eliminata mentre suona: non rimetterla
+      saveStreams(); renderStreams();
+    });
     box.append(b, x);
   });
 }
 function smsg(t){ $('smsg').textContent = t }
+
+// Stazioni frequenti: un ascolto vale quando la radio e' in onda da almeno 30 secondi.
+// Se la stazione non e' ancora in elenco viene aggiunta.
+const LISTEN_MS = 30000;
+let playUrl = '', onAirSince = 0, counted = false;
+function countListen(){
+  if(counted) return;
+  if(!onAirSince){ onAirSince = performance.now(); return }
+  if(performance.now() - onAirSince < LISTEN_MS) return;
+  counted = true;
+  let st = streams.find(o => o.u === playUrl);
+  if(!st){
+    let host = playUrl; try{ host = new URL(playUrl).hostname.replace(/^www\./, '') }catch(e){}
+    let n = host, k = 2; while(streams.some(o => o.n === n)) n = host + ' ' + k++;
+    st = {n, u: playUrl, d: target, c: 0}; streams.push(st);
+    smsg('Stazione memorizzata come "' + n + '". Per cambiarle nome, scrivilo qui sopra e premi Salva stream.');
+  }
+  st.c = (st.c||0) + 1;
+  saveStreams(); renderStreams();
+}
+
+/* ---------- backup: serve quando si reinstalla l'app, perche' iOS cancella i dati ---------- */
+const BK = 'RADIORITARDO:';
+$('backup').addEventListener('click', async () => {
+  const text = BK + JSON.stringify({streams, presets: store.get('presets', [])});
+  try{ await navigator.clipboard.writeText(text); smsg('Backup copiato. Incollalo in una nota per conservarlo. Per ripristinarlo: copialo e premi Incolla.') }
+  catch(e){ smsg(text) }
+});
+// Restituisce true se il testo era un backup (valido o no)
+function restore(text){
+  if(!text.startsWith(BK)) return false;
+  let data; try{ data = JSON.parse(text.slice(BK.length)) }catch(e){ data = null }
+  if(!data || !Array.isArray(data.streams)){ smsg('Backup incompleto o danneggiato: copialo di nuovo per intero.'); return true }
+  const num = v => Math.min(MAX, Math.max(0, Number(v)||0));
+  data.streams.forEach(o => {
+    if(!o || typeof o.n !== 'string' || !/^https?:\/\//i.test(o.u)) return;
+    const st = {n: o.n, u: o.u, d: num(o.d), c: Math.max(0, Number(o.c)||0)};
+    const ex = streams.find(x => x.u === st.u);
+    if(ex) Object.assign(ex, st, {c: Math.max(ex.c||0, st.c)}); else streams.push(st);
+  });
+  const list = store.get('presets', []);
+  (Array.isArray(data.presets) ? data.presets : []).forEach(o => {
+    if(!o || typeof o.n !== 'string') return;
+    const ex = list.find(x => x.n === o.n);
+    if(ex) ex.d = num(o.d); else list.push({n: o.n, d: num(o.d)});
+  });
+  store.set('presets', list); saveStreams();
+  const cur = streams.find(o => o.u === $('url').value.trim()); if(cur) setTarget(cur.d);
+  renderStreams(); renderPresets(); smsg('Backup ripristinato.');
+  return true;
+}
 $('ssave').addEventListener('click', () => {
   const u = $('url').value.trim();
   if(!/^https?:\/\//i.test(u)){ smsg('Prima inserisci un indirizzo valido.'); return }
-  const n = $('sname').value.trim() || ('Stream ' + (streams.length + 1));
-  const ex = streams.find(st => st.u === u || st.n === n);
+  const old = streams.find(st => st.u === u);
+  const n = $('sname').value.trim() || (old ? old.n : 'Stream ' + (streams.length + 1));
+  const ex = old || streams.find(st => st.n === n);
   if(ex){ ex.n = n; ex.u = u; ex.d = target } else streams.push({n, u, d: target});
   saveStreams(); $('sname').value = ''; renderStreams(); smsg('Salvato: ' + n + '.');
 });
-$('url').addEventListener('input', renderStreams);
+$('url').addEventListener('input', () => {
+  if(restore($('url').value.trim())) $('url').value = store.get('url', '') || DIRECT;
+  renderStreams();
+});
 $('paste').addEventListener('click', async () => {
-  try{ const t = (await navigator.clipboard.readText()).trim(); if(t){ $('url').value = t; renderStreams(); smsg('Indirizzo incollato. Premi Avvia, oppure dagli un nome e salvalo.') } }
+  try{ const t = (await navigator.clipboard.readText()).trim(); if(t && !restore(t)){ $('url').value = t; renderStreams(); smsg('Indirizzo incollato. Premi Avvia, oppure dagli un nome e salvalo.') } }
   catch(e){ $('url').focus(); $('url').select(); smsg('Il browser non permette di leggere gli appunti: tieni premuto nel campo e scegli Incolla.') }
 });
 $('share').addEventListener('click', async () => {
@@ -321,7 +383,7 @@ async function start(){
   if(location.protocol === 'https:' && /^http:/i.test(url)){
     setStatus('bad', 'Stream non sicuro', 'Questa pagina è in https e il browser blocca uno stream http. Cerca la versione https dello stream, oppure apri il file salvato sul dispositivo.'); return
   }
-  store.set('url', raw); renderStreams(); $('swarn').hidden = true; fails = 0;
+  store.set('url', raw); playUrl = raw; onAirSince = 0; counted = false; renderStreams(); $('swarn').hidden = true; fails = 0;
   running = true; $('play').textContent = '■ Ferma';
   setStatus('warn', 'Connessione…', url);
   if(/\.m3u8(\?|$)/i.test(url)){ try{ await loadHlsLib() }catch(e){} }
@@ -390,7 +452,7 @@ function tick(){
     const el = ctx.currentTime - waStart;
     pct(el);
     if(el < target) setStatus('warn', 'Riempio il ritardo… ' + fmt(target-el) + ' s', 'Modalità precisa (Web Audio). L\'audio partirà allo scadere del ritardo.');
-    else setStatus('ok', 'In onda con ' + fmt(target) + ' s di ritardo', 'Modalità precisa (Web Audio): ogni modifica è immediata.');
+    else { setStatus('ok', 'In onda con ' + fmt(target) + ' s di ritardo', 'Modalità precisa (Web Audio): ogni modifica è immediata.'); countListen() }
     return;
   }
 
@@ -414,6 +476,7 @@ function tick(){
   if(diff < -0.05){ audio.playbackRate = 1.1 }
   else if(audio.playbackRate !== 1){ audio.playbackRate = 1 }
   const ok = Math.abs(diff) <= 0.05;
+  if(ok) countListen();
   setStatus(ok ? 'ok' : 'warn', ok ? 'In onda con ' + fmt(target) + ' s di ritardo' : 'Recupero ' + fmt(-diff) + ' s (velocità 1,1×)…', info);
 }
 
